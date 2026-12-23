@@ -17,6 +17,20 @@ const ON_DEMAND_LANGS = (process.env.TRANSLATE_ON_DEMAND_LANGS || 'en').split(',
 
 const BOT_UA_RE = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegrambot|preview/i;
 
+export function preferredLanguage(header) {
+  const langs = String(header || '')
+    .toLowerCase()
+    .split(',')
+    .map((part) => {
+      const [tag, ...params] = part.trim().split(';');
+      const q = params.map((x) => x.trim()).find((x) => x.startsWith('q='));
+      return { lang: tag.split('-')[0], q: q ? Number(q.slice(2)) || 0 : 1 };
+    })
+    .filter((x) => x.lang && x.q > 0);
+  // sort stabile: a parita' di q resta l'ordine del browser
+  return langs.sort((a, b) => b.q - a.q)[0]?.lang || 'it';
+}
+
 export function middleware(request) {
   const { pathname } = request.nextUrl;
   const segments = pathname.split('/').filter(Boolean);
@@ -36,9 +50,11 @@ export function middleware(request) {
   // only ever redirect once per browser, not on every visit.
   if (request.cookies.get('wf_lang')) return NextResponse.next();
 
-  const acceptLanguage = (request.headers.get('accept-language') || '').toLowerCase();
-  const preferred = SUPPORTED_LANGS.find((lang) => ON_DEMAND_LANGS.includes(lang) && acceptLanguage.includes(lang));
-  if (!preferred) return NextResponse.next();
+  // Conta SOLO la lingua preferita (la prima dell'elenco, per "q"). Un browser
+  // italiano manda "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7": cercare "en" ovunque
+  // nella stringa mandava i lettori italiani sulla versione inglese.
+  const preferred = preferredLanguage(request.headers.get('accept-language'));
+  if (!SUPPORTED_LANGS.includes(preferred) || !ON_DEMAND_LANGS.includes(preferred)) return NextResponse.next();
 
   const url = request.nextUrl.clone();
   url.pathname = `/${preferred}/${slug}`;
