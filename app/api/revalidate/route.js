@@ -11,7 +11,9 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const allowed = isAuthorizedCron(request) || (await redeemTicket(body?.ticket).catch(() => false));
   if (!allowed) return NextResponse.json({ error: 'Non autorizzato.' }, { status: 401 });
-  const slug = typeof body.slug === 'string' && /^[a-z0-9-]{1,200}$/.test(body.slug) ? body.slug : undefined;
-  revalidateAfterPublish({ slug });
-  return NextResponse.json({ ok: true, slug: slug || null });
+  const slugs = (Array.isArray(body.slugs) ? body.slugs : [body.slug])
+    .filter((s) => typeof s === 'string' && /^[a-z0-9-]{1,300}$/.test(s))
+    .slice(0, 300);
+  revalidateAfterPublish({ slugs });
+  return NextResponse.json({ ok: true, pages: slugs.length });
 }

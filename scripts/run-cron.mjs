@@ -14,31 +14,15 @@ const load = async (path) => {
   return { ...(mod.default && typeof mod.default === 'object' ? mod.default : {}), ...mod };
 };
 const { runDaily } = await load('../lib/cronRunners.js');
-const { SITE_URL } = await load('../lib/constants.js');
-const { createTicket } = await load('../lib/revalidateTicket.js');
-
-// Dice al sito di rigenerare subito home, elenchi, ricerca, sitemap e la pagina
-// nuova. Se non riesce, le pagine si aggiornano comunque da sole entro qualche ora.
-async function notifySite(slug) {
-  try {
-    const res = await fetch(`${SITE_URL}/api/revalidate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug, ticket: await createTicket() }),
-      signal: AbortSignal.timeout(20000),
-    });
-    return { revalidated: res.ok, http: res.status };
-  } catch (err) {
-    return { revalidated: false, reason: err.message };
-  }
-}
+const { notifySite } = await load('../lib/notifySite.js');
 
 const started = Date.now();
 let report;
 try {
   const { status, body } = await runDaily();
   report = { ok: status < 400 && !body.configError, status, ...body };
-  if (body.created) report.site = await notifySite(body.slug);
+  const slugs = [body.slug, ...(body.maintenance?.merged?.slugs || [])].filter(Boolean);
+  if (slugs.length) report.site = await notifySite({ slugs });
 } catch (err) {
   report = { ok: false, error: err.message || String(err) };
 }

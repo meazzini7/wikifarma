@@ -58,12 +58,18 @@ export default function AdminPage() {
     setGenMessage(null);
     try {
       const idToken = await user.getIdToken();
-      const res = await fetch('/api/generate-article', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ topic: genTopic, type: genType }),
-      });
-      const data = await res.json();
+      const request = async (force) => {
+        const r = await fetch('/api/generate-article', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({ topic: genTopic, type: genType, force }),
+        });
+        return [r, await r.json()];
+      };
+      let [res, data] = await request(false);
+      if (data.duplicate && confirm(`Esiste già: "${data.duplicate}".\n\nUn doppione si fa concorrenza su Google. Vuoi crearlo lo stesso?`)) {
+        [res, data] = await request(true);
+      }
       if (!res.ok || data.error) throw new Error(data.error || 'Errore generazione.');
 
       const title = genTopic.trim();

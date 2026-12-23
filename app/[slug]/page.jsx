@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { getPostBySlug, getRecommendedPosts } from '@/lib/firestore';
 import { SITE_URL } from '@/lib/constants';
 import { isTranslatable, SUPPORTED_LANGS } from '@/lib/translate';
@@ -15,6 +15,7 @@ import { getRelated } from '@/lib/related';
 import { getAffiliateProducts } from '@/lib/affiliate';
 import { coverUrl } from '@/lib/coverUrl';
 import { keepShort } from '@/lib/shortCache';
+import { getMergedSlug } from '@/lib/redirects';
 import { excerptOf } from '@/lib/text';
 
 // Pagina generata alla prima visita e poi servita dalla cache. SENZA
@@ -57,6 +58,9 @@ export default async function ArticlePage({ params }) {
   const { slug } = await params;
   const post = await getPostBySlug(slug);
   if (!post) {
+    // Guida unita a un'altra: si va a quella (lib/merge.js).
+    const mergedInto = await getMergedSlug(slug);
+    if (mergedInto) permanentRedirect(`/${mergedInto}`);
     await keepShort();
     notFound();
   }
@@ -74,6 +78,7 @@ export default async function ArticlePage({ params }) {
   const affiliate = getAffiliateProducts(post);
   const url = `${SITE_URL}/${post.slug}`;
   const created = post.created_at?.toDate?.();
+  const updated = post.updated_at?.toDate?.() || created;
   const publisher = { '@type': 'Organization', name: 'WikiFarma', url: SITE_URL };
 
   return (
@@ -88,7 +93,7 @@ export default async function ArticlePage({ params }) {
           url,
           inLanguage: 'it',
           datePublished: created?.toISOString(),
-          dateModified: created?.toISOString(),
+          dateModified: updated?.toISOString(),
           author: publisher,
           publisher,
           mainEntityOfPage: { '@type': 'WebPage', '@id': url },
@@ -109,7 +114,7 @@ export default async function ArticlePage({ params }) {
         post={post}
         title={post.title}
         content={post.content}
-        updated={created ? { iso: created.toISOString(), text: created.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' }) } : null}
+        updated={updated ? { iso: updated.toISOString(), text: updated.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' }) } : null}
         related={related}
         popular={rel?.popular}
         top={<Breadcrumb category={post.category} title={post.title} />}

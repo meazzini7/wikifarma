@@ -30,7 +30,7 @@ async function loadPostsForSitemap() {
     const langs = ['en', 'es', 'fr', 'de'];
     const snap = await getAdminDb()
       .collection('posts')
-      .select('slug', 'created_at', 'translations_updated_at', ...langs.map((l) => `translations.${l}.title`))
+      .select('slug', 'created_at', 'updated_at', 'translations_updated_at', ...langs.map((l) => `translations.${l}.title`))
       .get();
     return snap.docs.map((d) => d.data());
   }
@@ -52,7 +52,7 @@ export default async function sitemap() {
     postEntries = posts.map((data) => {
       return {
         url: `${SITE_URL}/${data.slug}`,
-        lastModified: data.created_at?.toDate?.(),
+        lastModified: (data.updated_at || data.created_at)?.toDate?.(),
         changeFrequency: 'monthly',
         priority: 0.6,
       };

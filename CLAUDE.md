@@ -257,3 +257,13 @@ incrementali (i18n, performance, nuove feature) da trattare come task a se stant
   Niente "diagnosi", "farmacista" o "triage" come promesse. Il controllo sintomi non da' mai dosi.
 - Nuove pagine di primo livello: aggiungerle a RESERVED_PATHS in `proxy.js` e alla sitemap.
 - Test: `npm test` (tests/lib.test.mjs, senza rete). Eseguirli insieme a `npm run build` prima di ogni push.
+
+## Guide doppie (dicembre 2026)
+- Regola: UN solo articolo per soggetto. `subjectKey`/`subjectName` (lib/subject.js) tolgono le formule ("La verita' su", "Quanto costa curare",
+  ": cause, sintomi e rimedi", "(Aggiornato 2026)") e uniscono i sinonimi (`SAME`).
+- Creazione: `freeTopics` scarta lo stesso soggetto; `pickNewTopic` (lib/cronRunners.js) chiede anche all'AI se la stessa domanda ha gia' risposta
+  (lib/duplicates.js) e cambia argomento. Il pannello admin avvisa e chiede conferma (409 con `duplicate`).
+- Unione (lib/merge.js): resta l'indirizzo piu' letto (GA4), testo scritto solo dagli originali, scartato se contiene dosi/prezzi/percentuali che non
+  ci sono. Originali in `posts_archive`, vecchi indirizzi in `redirects/{slug}` -> 308 (lib/redirects.js). Mai per i medicinali.
+- Il cron unisce un gruppo al giorno se ne ricompare. A mano: Actions > Cron WikiFarma > Run workflow > "elenca" / "unisci una" / "unisci tutte".
+- Non cancellare `redirects` ne' `posts_archive` (accesso solo Admin SDK).

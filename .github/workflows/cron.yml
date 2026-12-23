@@ -12,6 +12,16 @@ on:
     # (1 articolo al giorno e' garantito dal codice, vedi publishedToday).
     - cron: '43 9 * * *'
   workflow_dispatch:
+    inputs:
+      lavoro:
+        description: Cosa eseguire
+        type: choice
+        default: articolo del giorno
+        options:
+          - articolo del giorno
+          - elenca guide doppie
+          - unisci una guida doppia
+          - unisci tutte le guide doppie
 
 # Mai due esecuzioni insieme (genererebbero due articoli); una in corso non va interrotta.
 concurrency:
@@ -24,7 +34,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -36,8 +46,15 @@ jobs:
       - run: npm ci --no-audit --no-fund
 
       - name: Esegui cron
-        run: npx tsx scripts/run-cron.mjs
+        run: |
+          case "$LAVORO" in
+            "elenca guide doppie") npx tsx scripts/merge-duplicates.mjs ;;
+            "unisci una guida doppia") npx tsx scripts/merge-duplicates.mjs unisci 1 ;;
+            "unisci tutte le guide doppie") npx tsx scripts/merge-duplicates.mjs unisci ;;
+            *) npx tsx scripts/run-cron.mjs ;;
+          esac
         env:
+          LAVORO: ${{ inputs.lavoro }}
           # Firebase Admin (scrittura articoli, strategia, snapshot GA4, foto)
           FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
           FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}

@@ -102,7 +102,7 @@ export default function MaintenanceBox({ user }) {
           )}
           {report.sameSubject?.length > 0 && (
             <p>
-              ⚠️ Più guide sullo stesso soggetto (contenuto doppio per Google, valuta di tenerne una): {report.sameSubject.slice(0, 10).map((d) => `${d.subject} (${d.slugs.length})`).join('; ')}
+              ⚠️ Più guide sullo stesso soggetto (si uniscono da sole, una al giorno): {report.sameSubject.slice(0, 10).map((d) => `${d.subject} (${d.slugs.length})`).join('; ')}
               {report.sameSubject.length > 10 ? '…' : ''}
             </p>
           )}

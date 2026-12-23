@@ -3,6 +3,9 @@ import { callGemini, isGeminiConfigured } from '@/lib/gemini';
 import { requireAdmin } from '@/lib/verifyAdmin';
 import { buildAdminBlogPrompt, buildDrugPrompt } from '@/lib/prompts';
 import { cleanGeneratedContent } from '@/lib/cleanContent';
+import { freeTopics, getExistingTitlesLower } from '@/lib/articleGenerator';
+import { alreadyCovered } from '@/lib/duplicates';
+import { subjectKey } from '@/lib/subject';
 
 export const maxDuration = 60;
 
@@ -28,9 +31,20 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Titolo mancante.' }, { status: 400 });
   }
 
+  // Mai una seconda guida sullo stesso argomento, salvo conferma dell'admin.
+  if (!body.force) {
+    const existing = await getExistingTitlesLower().catch(() => null);
+    if (existing) {
+      const same = freeTopics([topic], existing).length
+        ? type === 'blog' && (await alreadyCovered(topic, existing))
+        : [...existing].find((t) => t === topic.toLowerCase() || subjectKey(t) === subjectKey(topic));
+      if (same) return NextResponse.json({ error: `Esiste già un articolo su questo argomento: "${same}".`, duplicate: same }, { status: 409 });
+    }
+  }
+
   try {
     const prompt = type === 'drug' ? buildDrugPrompt(topic) : buildAdminBlogPrompt(topic);
-    const raw = await callGemini(prompt, { tier: 'fast', deadlineMs: 55000 });
+    const raw = await callGemini(prompt, { tier: 'fast', deadlineMs: 45000 });
     if (!raw) {
       return NextResponse.json({ error: 'Risposta AI vuota.' }, { status: 502 });
     }

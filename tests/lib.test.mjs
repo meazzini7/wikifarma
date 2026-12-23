@@ -44,6 +44,53 @@ test('Argomenti: nessun doppione, nemmeno con formule diverse', async () => {
   assert.equal(isPublishable('<h2>a</h2><p>corto</p>'), false);
 });
 
+test('Soggetto: stesse guide riconosciute, domande diverse no', async () => {
+  const { subjectKey } = await load('../lib/subject.js');
+  const same = (...t) => assert.equal(new Set(t.map(subjectKey)).size, 1, t.join(' | '));
+  same('Rischi e benefici di la Sinusite (Guida 2026)', 'Tutto su la Sinusite', 'Quanto costa curare la Sinusite', 'Rimedi definitivi per la Sinusite', 'Sinusite: sintomi, cure e costi');
+  same("Tutto su l'Ipertensione", 'Pressione Alta: Cause, Sintomi e Rimedi Naturali', "Migliori trattamenti per l'Ipertensione");
+  same('La verità su Orzo', 'I rischi di Orzo', 'Orzo: benefici, rischi e consigli');
+  same('Faccette dentali: ne vale la pena?', 'Faccette dentali: ne vale la pena? (Aggiornato 2026)');
+  const diff = ['Glaucoma: si diventa ciechi?', 'Tutto sul Glaucoma', 'Come ridurre il colesterolo a tavola', 'Tutto su il Colesterolo alto', 'Oki Gocce', 'Oki Bustine', 'Brufen 400', 'Brufen 600', 'Endometriosi: sintomi iniziali'];
+  assert.equal(new Set(diff.map(subjectKey)).size, diff.length);
+});
+
+test('Unione: resta la piu\' letta, medicinali esclusi, nessuna cifra inventata', async () => {
+  const { duplicateGroups, inventedNumbers, mergeProblem } = await load('../lib/merge.js');
+  const p = (slug, title, category = 'Problemi Frequenti') => ({ id: slug, slug, title, category, type: category === 'Farmaco' ? 'drug' : 'blog', content: '<p>x</p>' });
+  const groups = duplicateGroups(
+    [p('a', 'Tutto su la Gotta'), p('b', 'Quanto costa curare la Gotta'), p('c', 'La verità su Orzo', 'Benessere'), p('d', 'Oki', 'Farmaco'), p('e', 'Oki', 'Farmaco')],
+    { a: 2, b: 9 }
+  );
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].keep.slug, 'b');
+  assert.deepEqual(groups[0].drop.map((x) => x.slug), ['a']);
+  assert.equal(groups[0].title, 'Gotta: sintomi, cure e costi');
+  const src = ['<p>Una visita costa 80-150 euro. Dose 1.000 mg al giorno, 2,5 mg per kg.</p>'];
+  assert.deepEqual(inventedNumbers('<p>Tra 80 e 150 €, 1000 mg, 2,5 mg, in 3 passi</p>', src), []);
+  assert.deepEqual(inventedNumbers('<p>Da 80 a 300 euro, 500 mg, nel 40% dei casi</p>', src), ['300', '500', '40']);
+  const ok = `<h2>In breve</h2>${'<h2>Sezione</h2><p>'.concat('Testo utile della guida. '.repeat(45), '</p>').repeat(4)}`;
+  assert.equal(mergeProblem(ok, src), null);
+  assert.match(mergeProblem(ok.replace('Testo utile', '700 mg'), src), /700/);
+  assert.match(mergeProblem('<h2>a</h2><p>corto.</p>', src), /corto/);
+});
+
+test('Nuovi articoli: scarta la stessa domanda detta con altre parole', async () => {
+  const { alreadyCovered, closestTitles } = await load('../lib/duplicates.js');
+  const { pickNewTopic } = await load('../lib/cronRunners.js');
+  const titles = ['sciatalgia: quanto dura e come dormire', 'gotta: sintomi, cure e costi', 'come dormire meglio'];
+  assert.equal(closestTitles('Sciatalgia acuta: tempi di guarigione', titles)[0].title, titles[0]);
+  assert.equal(await alreadyCovered('Sciatalgia acuta: tempi di guarigione', titles, async () => '{"doppione": 1}'), titles[0]);
+  assert.equal(await alreadyCovered('Sciatalgia: quando operare', titles, async () => '{"doppione": 0}'), null);
+  assert.equal(await alreadyCovered('Celiachia: esami', titles, async () => assert.fail('chiamata inutile')), null);
+  let first = null;
+  const pick = await pickNewTopic('Problemi Frequenti', { exploit: false }, new Set(), async (t) => {
+    first = first || t;
+    return t === first ? 'esistente' : null;
+  });
+  assert.ok(pick.topic && pick.topic !== first);
+});
+
 test('Ricerca: parole interne, plurali, accenti, errori di battitura', async () => {
   const { buildIndex, search } = await load('../lib/searchEngine.js');
   const idx = buildIndex([

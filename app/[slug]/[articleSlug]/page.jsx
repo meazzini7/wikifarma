@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { getPostBySlug } from '@/lib/firestore';
 import { getOrCreateTranslation, isTranslatable, SUPPORTED_LANGS } from '@/lib/translate';
 import { SITE_URL } from '@/lib/constants';
@@ -7,6 +7,7 @@ import { getRelated } from '@/lib/related';
 import { coverUrl } from '@/lib/coverUrl';
 import { displayTitle } from '@/lib/subject';
 import { keepShort } from '@/lib/shortCache';
+import { getMergedSlug } from '@/lib/redirects';
 import { excerptOf } from '@/lib/text';
 
 // Il nome della cartella e' [slug]/[articleSlug] perche' Next vuole lo stesso
@@ -55,6 +56,8 @@ export default async function TranslatedArticlePage({ params }) {
 
   const post = await getPostBySlug(slug);
   if (!post) {
+    const mergedInto = await getMergedSlug(slug);
+    if (mergedInto) permanentRedirect(`/${lang}/${mergedInto}`);
     await keepShort();
     notFound();
   }
