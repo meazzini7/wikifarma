@@ -13,6 +13,7 @@ test('Gemini: mai modelli vocali, immagine o anteprima', async () => {
   const list = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-image', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'].map(mk);
   assert.equal(rankTextModels(list)[0], 'gemini-3.8-flash');
   assert.equal(rankTextModels(list, 'fast')[0], 'gemini-3.5-flash-lite');
+  assert.ok(!rankTextModels([...list, mk('gemini-2.5-pro')]).includes('gemini-2.5-pro'));
   assert.ok(rankTextModels(list).every((n) => !/tts|image|preview/.test(n)));
   assert.deepEqual(rankTextModels([mk('gemini-2.5-flash-preview-tts')]), []);
 });
