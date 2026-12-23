@@ -19,7 +19,7 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const [catalog, popular] = await Promise.all([getCatalog(), getPopularItems(8)]);
+  const [catalog, popular] = await Promise.all([getCatalog(), getPopularItems(17)]);
   const count = (fn) => catalog.filter(fn).length;
   const sections = [
     { href: '/encyclopedia/A', title: 'Medicinali A-Z', text: 'A cosa servono, avvertenze, interazioni', n: count((p) => p.category === 'Farmaco'), unit: 'schede' },
@@ -28,6 +28,9 @@ export default async function HomePage() {
     { href: '/strumenti', title: 'Calcolatori', text: 'IMC, pressione, calorie, gravidanza', n: TOOLS.length, unit: 'strumenti' },
   ];
   const [lead, ...recent] = catalog.slice(0, 9);
+  // Mai lo stesso articolo (e la stessa foto) due volte nella pagina.
+  const latest = new Set(catalog.slice(0, 9).map((p) => p.slug));
+  const mostRead = popular.filter((p) => !latest.has(p.slug)).slice(0, 8);
 
   return (
     <>
@@ -105,14 +108,14 @@ export default async function HomePage() {
         <Link href="/diagnosis" className="btn-main btn-light">Controlla i sintomi</Link>
       </section>
 
-      {popular.length > 0 && (
+      {mostRead.length > 0 && (
         <section className="section-home">
           <div className="block-head">
             <h2 className="block-title">I più letti del momento</h2>
             <Link href="/tendenza">Vedi la classifica</Link>
           </div>
           <div className="news-grid grid-4">
-            {popular.map((p) => (
+            {mostRead.map((p) => (
               <PostCard key={p.slug} item={p} />
             ))}
           </div>

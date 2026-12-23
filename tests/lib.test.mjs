@@ -28,6 +28,7 @@ test('Titoli: grammatica, anno e promesse', async () => {
   const { displayTitle, subjectKey } = await load('../lib/subject.js');
   assert.equal(displayTitle('Rischi e benefici di la Gotta (Guida 2026)'), 'Cosa sapere sulla Gotta');
   assert.equal(displayTitle("Rimedi definitivi per l'Otite media (Guida 2026)"), "Rimedi e cure per l'Otite media");
+  assert.equal(displayTitle('Tutto su il Glaucoma (Aggiornato 2026)'), 'Tutto sul Glaucoma');
   assert.equal(displayTitle('Tutto su il Colesterolo alto (Guida 2026)'), 'Tutto sul Colesterolo alto');
   assert.equal(displayTitle('Cataracts: when to operate (2026 Guide)'), 'Cataracts: when to operate');
   assert.equal(displayTitle('Bentelan 1mg'), 'Bentelan 1mg');
