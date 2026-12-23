@@ -93,6 +93,26 @@ test('Nuovi articoli: scarta la stessa domanda detta con altre parole', async ()
   assert.ok(pick.topic && pick.topic !== first);
 });
 
+test('Letture condivise: molte pagine insieme, una sola lettura', async () => {
+  const { shareInFlight } = await load('../lib/shareInFlight.js');
+  let n = 0;
+  const slow = async () => {
+    n += 1;
+    await new Promise((r) => setTimeout(r, 5));
+    if (n === 1) throw new Error('quota');
+    return n;
+  };
+  const read = shareInFlight(slow);
+  const first = await Promise.allSettled(Array.from({ length: 40 }, read));
+  assert.equal(n, 1);
+  assert.ok(first.every((r) => r.status === 'rejected'));
+  assert.deepEqual(await Promise.all([read(), read()]), [2, 2]);
+  assert.equal(await read(), 3);
+  const kept = shareInFlight(slow, { keep: true });
+  assert.equal(await kept(), 4);
+  assert.equal(await kept(), 4);
+});
+
 test('Ricerca: parole interne, plurali, accenti, errori di battitura', async () => {
   const { buildIndex, search } = await load('../lib/searchEngine.js');
   const idx = buildIndex([

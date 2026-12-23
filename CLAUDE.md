@@ -266,4 +266,7 @@ incrementali (i18n, performance, nuove feature) da trattare come task a se stant
 - Unione (lib/merge.js): resta l'indirizzo piu' letto (GA4), testo scritto solo dagli originali, scartato se contiene dosi/prezzi/percentuali che non
   ci sono. Originali in `posts_archive`, vecchi indirizzi in `redirects/{slug}` -> 308 (lib/redirects.js). Mai per i medicinali.
 - Il cron unisce un gruppo al giorno se ne ricompare. A mano: Actions > Cron WikiFarma > Run workflow > "elenca" / "unisci una" / "unisci tutte".
+- Quota Firestore: 50.000 letture/giorno (piano gratuito, si azzera alle 09:00 italiane). Il 23/12/2026 le pubblicazioni ripetute l'hanno esaurita: ogni
+  lettura dell'intero archivio passa da `loadCandidates` (lib/related.js, con `shareInFlight`), anche la sitemap. Mai pubblicare a quota esaurita: la
+  cache delle pagine riparte da zero e gli articoli non visitati darebbero errore. Poche pubblicazioni al giorno, raggruppando le modifiche.
 - Non cancellare `redirects` ne' `posts_archive` (accesso solo Admin SDK).
