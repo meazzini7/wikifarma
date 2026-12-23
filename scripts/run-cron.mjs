@@ -15,18 +15,17 @@ const load = async (path) => {
 };
 const { runDaily } = await load('../lib/cronRunners.js');
 const { SITE_URL } = await load('../lib/constants.js');
+const { createTicket } = await load('../lib/revalidateTicket.js');
 
-// Facoltativo: dice al sito di rigenerare subito home/elenchi/sitemap e la
-// pagina nuova. Senza CRON_SECRET si salta e le pagine si aggiornano da sole
-// con l'ISR (1 ora per home ed elenchi).
+// Dice al sito di rigenerare subito home, elenchi, ricerca, sitemap e la pagina
+// nuova. Se non riesce, le pagine si aggiornano comunque da sole entro qualche ora.
 async function notifySite(slug) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return { revalidated: false, reason: 'CRON_SECRET assente: aggiornamento via ISR' };
   try {
     const res = await fetch(`${SITE_URL}/api/revalidate`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, ticket: await createTicket() }),
+      signal: AbortSignal.timeout(20000),
     });
     return { revalidated: res.ok, http: res.status };
   } catch (err) {

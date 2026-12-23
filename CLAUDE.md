@@ -1,7 +1,7 @@
 # WikiFarma - Contesto Progetto
 
 ## Stack
-- Next.js 14 (App Router), React 18
+- Next.js 16 (App Router, Turbopack, `proxy.js` al posto di middleware), React 19, Node 22; firebase 12 con override di @grpc/grpc-js (0 vulnerabilita' npm)
 - Firebase: Auth (login Google), Firestore (database), Storage (configurato, non ancora usato attivamente)
 - Firebase Admin SDK (`firebase-admin`) per operazioni server-side senza sessione utente (cron)
 - Gemini API (server-side, mai esposta al client) per diagnosi AI e generazione articoli
@@ -21,15 +21,17 @@ poi migliorata dove il vecchio codice aveva bug conosciuti (vedi "Bug ereditati 
 
 ```
 app/
-  page.jsx                    Homepage (hero, ricerca live, contatori, ultimi articoli)
+  page.jsx                    Homepage (ricerca, sezioni, riprendi la lettura, ultime uscite, calcolatori, piu' letti)
   [slug]/page.jsx             Pagina articolo (dinamica, JSON-LD, canonical, correlati, condivisione)
   encyclopedia/page.jsx       Redirect a /encyclopedia/[letter] (compat per i vecchi link ?let=X)
   encyclopedia/[letter]/page.jsx  Enciclopedia A-Z, statica (generateStaticParams, 26 lettere)
-  wellness/page.jsx           Guide benessere (type=blog, category=Benessere)
-  problems/page.jsx           Problemi frequenti (category=Problemi Frequenti)
-  diagnosis/page.jsx          Diagnosi AI (client component, chiama /api/diagnose)
+  wellness/, problems/        Elenco COMPLETO per tema (components/CategoryIndex.jsx, dati da getCatalog)
+  diagnosis/page.jsx          Controllo sintomi (components/SymptomChecker.jsx -> /api/diagnose)
+  strumenti/, strumenti/[id]  Calcolatori sanitari (testi lib/toolsCatalog.js, formule lib/healthTools.js, UI components/HealthTool.jsx)
+  cerca/                      Risultati di ricerca (noindex)
+  come-lavoriamo/             Trasparenza: testi AI, fonti, finanziamento
   profile/page.jsx            Profilo utente: preferiti + storico diagnosi
-  per-te/page.jsx             Raccomandazioni personalizzate (preferiti + cronologia letture)
+  per-te/page.jsx             Consigli senza account (letture nel browser, lib/recent.js) + preferiti (lib/recommend.js)
   tendenza/page.jsx           "In tendenza": top 10 per letture x tempo di lettura (14 gg, da GA4), automatica
   admin/page.jsx              Pannello admin protetto (generazione articoli, eliminazione)
   admin/insights/page.jsx     Pannello SEGRETO di valutazione (temi/articoli che rendono, strategia, dove spingere)
@@ -37,19 +39,22 @@ app/
   sitemap.js, robots.js       SEO tecnico (sitemap dinamica da Firestore, revalidate 3h)
   api/diagnose/               Gemini server-side per la diagnosi
   api/generate-article/       Generazione manuale da admin panel (protetta da lib/verifyAdmin.js)
-  api/track-visit/            Contatore visite privacy-friendly (IP hashato)
+  api/search-index, api/catalog  JSON statici (ISR 1h) per ricerca e "Per te": nessuna query Firestore dal browser
   api/admin/insights/         Dati del pannello insights (solo admin, verifica JWT; POST = ricostruisce la strategia)
-  api/cron/drugs/             Route per l'USO MANUALE del cron farmaci (la logica e' in lib/cronRunners.js)
-  api/cron/content/           Route per l'USO MANUALE del cron benessere/problemi (idem)
-  api/revalidate/             POST (Bearer CRON_SECRET): invalida home/elenchi/sitemap/pagina nuova; chiamata dal runner di GitHub Actions
+  api/cron/drugs, content     Riserva (cron-job.org la chiama ancora alle 13 UTC): stesso runDaily, esce subito se l'articolo di oggi c'e' gia'
+  api/revalidate/             POST con biglietto usa e getta scritto su Firestore dal runner (lib/revalidateTicket.js) o CRON_SECRET: invalida home/elenchi/sitemap/pagina nuova; chiamata dal runner di GitHub Actions
 
 lib/
-  firebase.js                 Client SDK (auth lazy-init per non rompere il build)
+  firebaseApp/firebaseAuth/firebase.js  Client SDK diviso: Auth e Firestore si scaricano solo se servono (lib/useUser.js)
   firebaseAdmin.js             Admin SDK (solo cron, richiede FIREBASE_ADMIN_*)
   firestore.js                 Query pubbliche sulla collection posts
   favorites.js                  Preferiti + storico letture (collections favorites, reading_history)
-  gemini.js, prompts.js         Client Gemini + prompt per farmaco/benessere/problemi
-  cronRunners.js                runDrugsCron/runContentCron: tutta la logica dei cron, senza Next (usata da route e da scripts/run-cron.mjs)
+  gemini.js, prompts.js         Client Gemini (SOLO modelli di testo stabili, con ripiego) + prompt ("In breve" in testa, FAQ in fondo)
+  topicIdeas.js                 Nuovi argomenti proposti dall'AI quando le liste sono esaurite
+  searchEngine.js, searchIndex.js  Ricerca nel browser: parole interne, plurali, errori di battitura
+  symptoms.js, sanitizeHtml.js, rateLimit.js  Controllo sintomi: segnali di emergenza senza AI, risposta JSON validata, limite 8/ora per persona e 400/giorno
+  shortCache.js                 keepShort(): cache di 10 minuti per 404 e traduzioni non riuscite
+  cronRunners.js                runDaily: tutta la logica dei cron, senza Next (usata da route e da scripts/run-cron.mjs)
   reactCache.js                 cache() di React se disponibile (in Next), altrimenti no-op (runner fuori da Next)
   articleGenerator.js           Logica condivisa di generazione articolo (usata dai cron)
   unsplash.js, photoScenes.js    Foto Unsplash UNICHE per articolo: scene (query EN) -> pool in Firestore (photo_pools/{scena}) -> foto non
@@ -78,17 +83,17 @@ lib/
   performanceData.js             Lettura Admin SDK dei metadati degli articoli
   strategy.js                    Piano di generazione: pesi da GA4 + brief/idee Gemini settimanali (strategy/current); dailyCategory = categoria
                                  del giorno (farmaco/benessere/problemi) scelta dai pesi, uguale per le due route cron (seed = data)
-  subject.js                     subjectKey: soggetto di un titolo (senza "La verita' su", "(Guida 2026)"...) per evitare guide doppie
+  subject.js                     displayTitle (titolo mostrato: niente anno, grammatica corretta; DB e slug invariati) e subjectKey: soggetto di un titolo (senza "La verita' su", "(Guida 2026)"...) per evitare guide doppie
   constants.js                   ADMIN_EMAIL, SITE_URL, GA_ID, ADSENSE_ID, AMAZON_TAG, PLACEHOLDER_IMAGE
 
 components/
   Navbar.jsx, Footer.jsx        Layout globale (menu mobile hamburger)
-  LiveSearch.jsx                 Ricerca live con navigazione da tastiera (query diretta a Firestore
-                                  dal client, nessuna funzione serverless dedicata)
+  SearchBox.jsx, SearchResults.jsx  Ricerca istantanea in home, barra in alto e /cerca
+  ArticleLayout.jsx              Pagina articolo unica per italiano e traduzioni (indice, ascolto, testo piu' grande, riprendi lettura)
   AdSense.jsx, AdSlot.jsx        Script AdSense su tutto il sito (non /admin) + unita' in-article opzionale (NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE)
   SafeImage.jsx                  Foto Unsplash assegnata (URL con wf=1) altrimenti copertina generata da lib/cover.js; ignora ogni altro image_url
   FavoriteButton.jsx, ShareButtons.jsx, ReadingTracker.jsx
-  GAListener.jsx, VisitorTracker.jsx
+  GAListener.jsx
   GoogleAnalytics.jsx            Script GA4, escluso sotto /admin (le visite admin non sporcano i dati)
   InsightsView.jsx               Parte visiva del pannello /admin/insights (incl. card "Fidelizzazione")
   AffiliateBox.jsx               Box "Prodotti utili" (client: evento GA4 affiliate_click)
@@ -102,7 +107,8 @@ components/
 - `diagnoses` — storico diagnosi utente (`userEmail`, `symptoms`, `response`). Regole: utente legge/scrive solo le proprie.
 - `favorites` — preferiti (`userEmail`, `postId`, `slug`, `title`, `category`). Doc ID: `{userEmail}_{postId}`.
 - `reading_history` — proxy per interesse utente (view count per post, non tempo di lettura preciso).
-- `daily_visitors` — contatore visite anonimizzato (hash IP, non IP in chiaro).
+- `daily_visitors` — non piu' usata (il contatore costava una funzione per visita e nessuno lo leggeva).
+- `rate_limits` — contatori del controllo sintomi (impronta dell'IP che cambia ogni giorno) e biglietti di api/revalidate; pulizia dal cron.
 - `analytics` — doc `insights`: snapshot della valutazione da GA4 (JSON in `report_json`, `schemaVersion`,
   `generated_at`). Cache di 12h; se GA4 non risponde si usa l'ultimo snapshot buono. Solo Admin SDK.
 - `strategy` — doc `current`: parte qualitativa della strategia (brief editoriale, idee di titolo, farmaci da
@@ -230,15 +236,24 @@ incrementali (i18n, performance, nuove feature) da trattare come task a se stant
 
 ## Cron su GitHub Actions (da novembre 2026)
 - Motivo: i cron consumavano ~52% della Fluid Active CPU di Vercel con ~160 sessioni/mese. Ora il lavoro (Gemini, Firestore, GA4, Unsplash,
-  Resend) gira su GitHub Actions: `.github/workflows/cron.yml` -> `scripts/run-cron.mjs` (`npx tsx`, job `drugs` | `content` | `all`).
+  Resend) gira su GitHub Actions: `.github/workflows/cron.yml` -> `scripts/run-cron.mjs` (`npx tsx`, nessun argomento).
   La logica e' in `lib/cronRunners.js` (nessun import di Next); le route `api/cron/*` la richiamano solo per l'uso manuale.
-- Una esecuzione al giorno (`all`): farmaci e poi contenuti; `dailyCategory` decide quale dei due genera (1 articolo/giorno), l'altro fa il
-  "giorno libero" (strategia settimanale, traduzione dell'articolo piu' letto, snapshot GA4). `concurrency` impedisce due run insieme.
-- Il runner esce con codice 1 se un job fallisce o se mancano i secrets (la run diventa rossa e GitHub invia la mail). Con `CRON_SECRET` nei
-  secrets chiama anche `POST /api/revalidate` (una richiesta minima); senza, home ed elenchi si aggiornano con l'ISR (1 ora).
+- `runDaily`: 1 articolo al giorno garantito da `publishedToday` (secondo tentativo alle 09:43 UTC); se la categoria del giorno non ha argomenti
+  liberi passa alle altre, poi manutenzione (strategia, GA4, traduzione, foto fuori tema, pulizia contatori). `concurrency` impedisce due run insieme.
+- Il runner esce con codice 1 se un job fallisce o se mancano i secrets (la run diventa rossa e GitHub invia la mail). Non serve `CRON_SECRET` nei
+  secrets: dopo la pubblicazione chiama `POST /api/revalidate` con un biglietto usa e getta e il sito si aggiorna subito.
 - Secrets richiesti (Settings > Secrets and variables > Actions): FIREBASE_ADMIN_CLIENT_EMAIL, FIREBASE_ADMIN_PRIVATE_KEY, NEXT_PUBLIC_FIREBASE_*
   (6), GEMINI_API_KEY, UNSPLASH_ACCESS_KEY, GA4_PROPERTY_ID, RESEND_API_KEY, ADMIN_NOTIFICATION_EMAIL; facoltativi FIREBASE_ADMIN_PROJECT_ID,
   NEXT_PUBLIC_SITE_URL, CRON_SECRET.
 - Attenzione: GitHub disattiva i workflow pianificati dopo 60 giorni senza attivita' nel repository (repo pubblici): un commit ogni tanto basta.
 - Consumo Vercel: sitemap ora legge solo i campi necessari (Admin SDK `select`); le traduzioni non si generano piu' alla richiesta per es/fr/de
   (solo en); pagine tradotte con ISR di 7 giorni.
+
+## Dicembre 2026: versione 2
+- Guasti trovati e risolti: nessun articolo dal 30/11 (Gemini sceglieva un modello vocale; lista farmaci esaurita); lettori italiani mandati a /en;
+  pagine articolo MAI in cache (serve `generateStaticParams`, anche vuoto, altrimenti `revalidate` e' ignorato: non toglierlo); foto fallita prima
+  dell'avvio di React = riquadro rotto (SafeImage controlla al montaggio); lettere A-Z che mostravano guide come fossero medicinali.
+- Trasparenza (AI Act art. 50, sito YMYL): nota AI su ogni articolo, pagina /come-lavoriamo, link al foglio illustrativo AIFA nelle schede farmaco.
+  Niente "diagnosi", "farmacista" o "triage" come promesse. Il controllo sintomi non da' mai dosi.
+- Nuove pagine di primo livello: aggiungerle a RESERVED_PATHS in `proxy.js` e alla sitemap.
+- Test: `npm test` (tests/lib.test.mjs, senza rete). Eseguirli insieme a `npm run build` prima di ogni push.

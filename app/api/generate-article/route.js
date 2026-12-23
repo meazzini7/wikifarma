@@ -30,7 +30,7 @@ export async function POST(request) {
 
   try {
     const prompt = type === 'drug' ? buildDrugPrompt(topic) : buildAdminBlogPrompt(topic);
-    const raw = await callGemini(prompt, { deadlineMs: 55000 });
+    const raw = await callGemini(prompt, { tier: 'fast', deadlineMs: 55000 });
     if (!raw) {
       return NextResponse.json({ error: 'Risposta AI vuota.' }, { status: 502 });
     }

@@ -6,8 +6,8 @@ const SUPPORTED_LANGS = ['en', 'es', 'fr', 'de'];
 // redirect these regardless of browser language.
 const RESERVED_PATHS = new Set([
   'encyclopedia', 'wellness', 'problems', 'diagnosis', 'profile', 'per-te',
-  'admin', 'tendenza', 'privacy', 'contact', 'ads.txt', 'sitemap.xml', 'robots.txt',
-  'icon.svg', 'favicon.ico',
+  'admin', 'tendenza', 'privacy', 'contact', 'strumenti', 'cerca', 'come-lavoriamo', 'ads.txt', 'sitemap.xml', 'robots.txt',
+  'icon.svg', 'favicon.ico', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
   ...SUPPORTED_LANGS,
 ]);
 
@@ -31,7 +31,7 @@ export function preferredLanguage(header) {
   return langs.sort((a, b) => b.q - a.q)[0]?.lang || 'it';
 }
 
-export function middleware(request) {
+export function proxy(request) {
   const { pathname } = request.nextUrl;
   const segments = pathname.split('/').filter(Boolean);
 
@@ -64,5 +64,7 @@ export function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|api).*)'],
+  // Solo percorsi di un segmento senza estensione: home, elenchi annidati, file e
+  // API non passano di qui (meno invocazioni).
+  matcher: ['/((?!_next|api)[^/.]+)'],
 };

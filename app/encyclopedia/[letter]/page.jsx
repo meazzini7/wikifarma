@@ -1,66 +1,60 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getPostsByLetter } from '@/lib/firestore';
-import SafeImage from '@/components/SafeImage';
+import PostCard from '@/components/PostCard';
+import { letterOf } from '@/lib/categories';
+import { getCatalog } from '@/lib/related';
 
 const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 
-// Pagine statiche per lettera invece che una singola pagina dinamica con
-// query param (?let=X): con generateStaticParams tutte le 26 vengono
-// prerenderizzate e poi servite dalla cache, azzerando il costo per
-// richiesta che prima si pagava ad ogni visita (query Firestore comprese).
+// Pagine statiche per lettera: servite dalla cache, nessun costo per visita.
 export function generateStaticParams() {
   return LETTERS.map((letter) => ({ letter }));
 }
 
-export const revalidate = 86400;
+export const revalidate = 43200;
 
-export function generateMetadata({ params }) {
-  const letter = params.letter.toUpperCase();
+export async function generateMetadata({ params }) {
+  const letter = (await params).letter.toUpperCase();
   return {
-    title: `Medicinali ${letter} | Enciclopedia A-Z | WikiFarma`,
-    description: `Elenco dei medicinali che iniziano per ${letter}: schede tecniche, indicazioni e posologia.`,
+    title: `Medicinali con la ${letter}: elenco A-Z | WikiFarma`,
+    description: `Schede dei medicinali che iniziano per ${letter}: a cosa servono, come si usano, avvertenze, interazioni ed effetti indesiderati.`,
+    alternates: { canonical: `/encyclopedia/${letter}` },
   };
 }
 
 export default async function EncyclopediaLetterPage({ params }) {
-  const letter = params.letter.toUpperCase();
+  const letter = (await params).letter.toUpperCase();
   if (!LETTERS.includes(letter)) notFound();
 
-  const posts = await getPostsByLetter(letter);
+  const drugs = (await getCatalog()).filter((p) => p.category === 'Farmaco');
+  const filled = new Set(drugs.map((p) => letterOf(p.title)));
+  const items = drugs.filter((p) => letterOf(p.title) === letter).sort((a, b) => a.title.localeCompare(b.title, 'it'));
 
   return (
     <div className="section-home">
-      <div className="section-head">
-        <h2>Medicinali dalla A alla Z</h2>
-      </div>
-
-      <div className="az-letters">
+      <header className="page-head">
+        <h1>Medicinali con la {letter}</h1>
+        <p>A cosa servono, come si usano, avvertenze e interazioni. Prima di assumerli leggi sempre il foglio illustrativo ufficiale.</p>
+      </header>
+      <nav className="az-letters" aria-label="Lettere">
         {LETTERS.map((l) => (
-          <Link key={l} href={`/encyclopedia/${l}`} className={l === letter ? 'active' : ''}>
+          <Link
+            key={l}
+            href={`/encyclopedia/${l}`}
+            prefetch={false}
+            className={l === letter ? 'active' : filled.has(l) || !drugs.length ? '' : 'off'}
+            aria-current={l === letter ? 'page' : undefined}
+          >
             {l}
           </Link>
         ))}
-      </div>
-
-      {posts.length === 0 ? (
-        <p style={{ textAlign: 'center', color: '#666' }}>
-          Nessun articolo trovato per la lettera {letter}.
-        </p>
+      </nav>
+      {items.length === 0 ? (
+        <p className="empty">Nessuna scheda per la lettera {letter}. Prova con la ricerca qui sopra.</p>
       ) : (
         <div className="news-grid">
-          {posts.map((post) => (
-            <Link key={post.id} href={`/${post.slug}`} className="card">
-              <SafeImage
-                src={post.image_url}
-                category={post.category}
-                alt={post.title}
-                className="card-img"
-              />
-              <div className="card-body">
-                <h3>{post.title}</h3>
-              </div>
-            </Link>
+          {items.map((p) => (
+            <PostCard key={p.slug} item={p} showTag={false} />
           ))}
         </div>
       )}

@@ -1,8 +1,5 @@
-import Link from 'next/link';
-import SafeImage from '@/components/SafeImage';
-import { getTrendingItems } from '@/lib/related';
-import { getRecentPosts } from '@/lib/firestore';
-import { categoryLabel } from '@/components/Breadcrumb';
+import PostCard from '@/components/PostCard';
+import { getCatalog, getTrendingItems } from '@/lib/related';
 
 // La classifica viene da Google Analytics (snapshot aggiornato ogni giorno dai
 // cron) e la pagina si rigenera da sola: nessuna selezione manuale.
@@ -24,44 +21,31 @@ export default async function TrendingPage() {
   const items = await getTrendingItems();
   // Finche' non ci sono abbastanza letture (o GA4 non e' collegato) la pagina
   // non resta vuota: mostra gli ultimi articoli pubblicati.
-  let fallback = [];
-  if (items.length === 0) {
-    try {
-      fallback = (await getRecentPosts(10)).map((p) => ({ slug: p.slug, title: p.title, category: p.category, image_url: p.image_url || null, href: `/${p.slug}` }));
-    } catch (err) {
-      console.error('tendenza: ultimi articoli non disponibili:', err);
-    }
-  }
-  const list = items.length ? items : fallback;
+  const list = items.length ? items : (await getCatalog()).slice(0, 10);
 
   return (
-    <section className="section-home trending-page">
-      <div className="section-head">
-        <h1>🔥 In tendenza</h1>
-      </div>
-      <p className="trending-intro">
-        {items.length
-          ? 'I 10 articoli più letti e più apprezzati delle ultime due settimane: contano le letture e il tempo che i lettori dedicano all’articolo. La classifica si aggiorna ogni giorno.'
-          : 'La classifica si forma man mano che gli articoli vengono letti. Intanto, ecco gli ultimi pubblicati.'}
-      </p>
+    <section className="section-home">
+      <header className="page-head">
+        <h1>In tendenza</h1>
+        <p>
+          {items.length
+            ? 'I 10 articoli più letti e più apprezzati delle ultime due settimane: contano le letture e il tempo dedicato. La classifica si aggiorna ogni giorno.'
+            : 'La classifica si forma man mano che gli articoli vengono letti. Intanto, ecco gli ultimi pubblicati.'}
+        </p>
+      </header>
       <div className="news-grid">
-        {list.map((a, i) => (
-          <Link key={a.slug} href={a.href} className="card trending-card">
-            <div className="trending-media">
-              <SafeImage src={a.image_url} category={a.category} alt={a.title} className="card-img" />
-              {items.length > 0 && <span className="trending-rank">{a.rank}</span>}
-            </div>
-            <div className="card-body">
-              <div className="card-tag">{categoryLabel(a.category)}</div>
-              <h3>{a.title}</h3>
+        {list.map((a) => (
+          <div key={a.slug} className="trending-item">
+            {items.length > 0 && <span className="trending-rank">{a.rank}</span>}
+            <PostCard item={a}>
               {items.length > 0 && (
-                <p className="trending-stats">
+                <p>
                   {a.views} {a.views === 1 ? 'lettura' : 'letture'}
                   {formatTime(a.avgSec) ? ` · tempo medio ${formatTime(a.avgSec)}` : ''}
                 </p>
               )}
-            </div>
-          </Link>
+            </PostCard>
+          </div>
         ))}
       </div>
     </section>

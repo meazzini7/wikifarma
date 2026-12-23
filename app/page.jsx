@@ -1,157 +1,123 @@
 import Link from 'next/link';
-import LiveSearch from '@/components/LiveSearch';
-import SafeImage from '@/components/SafeImage';
-import { getHomeStats, getRecentPosts } from '@/lib/firestore';
-import RelatedSection from '@/components/RelatedSection';
-import { getPopularItems } from '@/lib/related';
+import ContinueReading from '@/components/ContinueReading';
+import JsonLd from '@/components/JsonLd';
+import PostCard from '@/components/PostCard';
+import SearchBox from '@/components/SearchBox';
+import { getCatalog, getPopularItems } from '@/lib/related';
+import { TOOLS } from '@/lib/toolsCatalog';
+import { SITE_URL } from '@/lib/constants';
 
-// ISR invece di rendering dinamico ad ogni richiesta: il contenuto cambia
-// solo con i cron (2 volte al giorno), quindi una cache di 30 minuti non
-// perde nulla in freschezza (il cron genera 1 solo articolo/giorno) e
-// evita di ricalcolare la homepage (query Firestore comprese) ad ogni
-// singola visita - risparmio di CPU rilevante visto che e' la pagina
-// piu' visitata del sito.
 export const revalidate = 3600;
 
+const description = 'Schede dei medicinali dalla A alla Z, guide su sintomi, rimedi e costi delle cure, calcolatori gratuiti e consigli di benessere.';
+
 export const metadata = {
-  title: 'WikiFarma: farmaci, guide di salute e benessere in italiano',
-  description:
-    'Schede dei medicinali dalla A alla Z, guide su sintomi, costi e rimedi e consigli di benessere. Informazione di base, non sostituisce il medico.',
+  title: 'WikiFarma: farmaci, sintomi, rimedi e benessere',
+  description,
   alternates: { canonical: '/' },
-  openGraph: { title: 'WikiFarma: farmaci, guide di salute e benessere', description: 'Medicinali dalla A alla Z, guide su sintomi, costi e rimedi, consigli di benessere.', url: '/', type: 'website' },
+  openGraph: { title: 'WikiFarma: farmaci, sintomi, rimedi e benessere', description, url: '/', type: 'website', siteName: 'WikiFarma', locale: 'it_IT' },
 };
 
 export default async function HomePage() {
-  const [stats, recent, popular] = await Promise.all([getHomeStats(), getRecentPosts(9), getPopularItems(6)]);
-  // Data dell'ultimo articolo (dato vero): al posto del vecchio contatore
-  // "utenti" gonfiato artificialmente, che non corrispondeva al traffico reale.
-  const lastDate = recent[0]?.created_at?.toDate?.();
-  const lastUpdate = lastDate ? lastDate.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '-';
+  const [catalog, popular] = await Promise.all([getCatalog(), getPopularItems(8)]);
+  const count = (fn) => catalog.filter(fn).length;
+  const sections = [
+    { href: '/encyclopedia/A', title: 'Medicinali A-Z', text: 'A cosa servono, avvertenze, interazioni', n: count((p) => p.category === 'Farmaco'), unit: 'schede' },
+    { href: '/problems', title: 'Problemi e rimedi', text: 'Cause, cosa fare, costi delle cure', n: count((p) => p.category === 'Problemi Frequenti'), unit: 'guide' },
+    { href: '/wellness', title: 'Benessere', text: 'Alimentazione, sonno, movimento', n: count((p) => p.category !== 'Farmaco' && p.category !== 'Problemi Frequenti'), unit: 'guide' },
+    { href: '/strumenti', title: 'Calcolatori', text: 'IMC, pressione, calorie, gravidanza', n: TOOLS.length, unit: 'strumenti' },
+  ];
+  const [lead, ...recent] = catalog.slice(0, 9);
 
   return (
     <>
-      <header className="hero">
-        <h1>WikiFarma: Il Portale della Salute</h1>
-        <p>Medicinali dalla A alla Z, consigli medici e diagnosi virtuale intelligente.</p>
-        <LiveSearch />
-        <div className="stats-row">
-          <div className="stat-box">
-            <span className="stat-num">{stats.drugs}</span>
-            <span className="stat-label">FARMACI</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-num">{stats.guides}</span>
-            <span className="stat-label">GUIDE</span>
-          </div>
-          <div className="stat-box">
-            <span className="stat-num">{lastUpdate}</span>
-            <span className="stat-label">ULTIMO AGGIORNAMENTO</span>
-          </div>
-        </div>
-      </header>
-
-      <section className="section-home">
-        <div className="section-head">
-          <h2>Esplora le Categorie</h2>
-        </div>
-        <div className="cat-grid">
-          <Link href="/encyclopedia/A" className="cat-box">
-            <span className="cat-icon">💊</span>
-            <div className="cat-title">Medicinali A-Z</div>
-            <div className="cat-desc">Schede tecniche.</div>
-          </Link>
-          <Link href="/diagnosis" className="cat-box">
-            <span className="cat-icon">🩺</span>
-            <div className="cat-title">Diagnosi AI</div>
-            <div className="cat-desc">Analisi sintomi.</div>
-          </Link>
-          <Link href="/wellness" className="cat-box">
-            <span className="cat-icon">🥗</span>
-            <div className="cat-title">Benessere</div>
-            <div className="cat-desc">Consigli e stile di vita.</div>
-          </Link>
-          <Link href="/problems" className="cat-box">
-            <span className="cat-icon">🔥</span>
-            <div className="cat-title">Problemi Frequenti</div>
-            <div className="cat-desc">Guide e Rimedi.</div>
-          </Link>
-        </div>
-      </section>
-
-      <section className="features-section">
-        <div className="section-head">
-          <h2>Perché scegliere WikiFarma?</h2>
-        </div>
-        <p style={{ maxWidth: 800, margin: '0 auto 20px', color: '#666' }}>
-          WikiFarma è il tuo assistente digitale per la salute.
-        </p>
-        <div className="features-grid">
-          <div className="feature-item">
-            <h3>🔍 Medicinali dalla A alla Z</h3>
-            <p>Trova in pochi secondi il foglietto illustrativo di qualsiasi farmaco.</p>
-          </div>
-          <div className="feature-item">
-            <h3>🤖 Triage Virtuale AI</h3>
-            <p>Analizza i tuoi sintomi in tempo reale con l'intelligenza artificiale.</p>
-          </div>
-          <div className="feature-item">
-            <h3>📚 Contenuti aggiornati ogni giorno</h3>
-            <p>Nuove schede e guide ogni giorno, sempre con l&apos;invito a rivolgersi al medico.</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="home-diag-section">
-        <div className="home-diag-wrap" style={{ textAlign: 'center' }}>
-          <h2 style={{ color: 'var(--primary)', fontSize: '2rem', marginBottom: 10 }}>
-            Diagnosi Virtuale 🩺
-          </h2>
-          <p style={{ marginBottom: 20 }}>Descrivi i sintomi per un&apos;analisi immediata.</p>
-          <Link href="/diagnosis" className="diag-btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '14px 30px' }}>
-            VAI ALLA DIAGNOSI AI ✨
-          </Link>
-        </div>
-      </section>
-
-      {popular.length > 0 && (
-        <section className="section-home">
-          <div className="section-head">
-            <h2>I più letti del momento</h2>
-          </div>
-          <RelatedSection items={popular} bare />
-          <p style={{ textAlign: 'center', marginTop: 20 }}>
-            <Link href="/tendenza" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-              🔥 Vedi la classifica degli articoli in tendenza →
-            </Link>
-          </p>
-        </section>
-      )}
-
-      <section className="section-home">
-        <div className="section-head">
-          <h2>Ultimi Aggiornamenti</h2>
-        </div>
-        {recent.length === 0 ? (
-          <p style={{ textAlign: 'center', color: '#666' }}>Nessun articolo pubblicato ancora.</p>
-        ) : (
-          <div className="news-grid">
-            {recent.map((post) => (
-              <Link key={post.id} href={`/${post.slug}`} className="card">
-                <SafeImage
-                  src={post.image_url}
-                  category={post.category}
-                  alt={post.title}
-                  className="card-img"
-                />
-                <div className="card-body">
-                  <div className="card-tag">{post.category}</div>
-                  <h3>{post.title}</h3>
-                </div>
-              </Link>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: 'WikiFarma',
+          url: SITE_URL,
+          inLanguage: 'it',
+          publisher: { '@type': 'Organization', name: 'WikiFarma', url: SITE_URL, logo: `${SITE_URL}/icon-512.png` },
+          potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/cerca?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+        }}
+      />
+      <section className="hero">
+        <h1>Capire la salute, in parole semplici</h1>
+        <p>Medicinali, disturbi comuni, costi delle cure e benessere: cerca quello che ti serve.</p>
+        <SearchBox />
+        {popular.length > 0 && (
+          <div className="hero-popular">
+            <span>Più letti:</span>
+            {popular.slice(0, 3).map((p) => (
+              <Link key={p.slug} href={p.href} prefetch={false}>{p.title}</Link>
             ))}
           </div>
         )}
       </section>
+
+      <section className="section-home section-first">
+        <div className="cat-grid">
+          {sections.map((s) => (
+            <Link key={s.href} href={s.href} className="cat-box">
+              <b>{s.title}</b>
+              <span>{s.text}</span>
+              {s.n > 0 && <small>{s.n} {s.unit}</small>}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <ContinueReading />
+
+      {lead && (
+        <section className="section-home">
+          <h2 className="block-title">Ultime uscite</h2>
+          <div className="lead-grid">
+            <div className="lead-card"><PostCard item={lead} excerpt /></div>
+            {recent.map((p) => (
+              <PostCard key={p.slug} item={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="section-home">
+        <div className="block-head">
+          <h2 className="block-title">Calcolatori gratuiti</h2>
+        </div>
+        <div className="tool-grid grid-4">
+          {TOOLS.map((t) => (
+            <Link key={t.id} href={`/strumenti/${t.id}`} className="tool-card" prefetch={false}>
+              <span aria-hidden="true">{t.icon}</span>
+              <b>{t.name}</b>
+              <small>{t.short}</small>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="band">
+        <div>
+          <h2>Non sai se preoccuparti?</h2>
+          <p>Descrivi i sintomi: ti aiutiamo a capire quanto è urgente e a chi rivolgerti. Non è una diagnosi e non sostituisce il medico.</p>
+        </div>
+        <Link href="/diagnosis" className="btn-main btn-light">Controlla i sintomi</Link>
+      </section>
+
+      {popular.length > 0 && (
+        <section className="section-home">
+          <div className="block-head">
+            <h2 className="block-title">I più letti del momento</h2>
+            <Link href="/tendenza">Vedi la classifica</Link>
+          </div>
+          <div className="news-grid grid-4">
+            {popular.map((p) => (
+              <PostCard key={p.slug} item={p} />
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

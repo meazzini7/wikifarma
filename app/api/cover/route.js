@@ -1,8 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { coverSpec, COVER_SIZE } from '@/lib/cover';
 
-export const runtime = 'edge';
-
 const CATEGORIES = ['Farmaco', 'Benessere', 'Problemi Frequenti', 'Salute'];
 
 // PNG della copertina (stessa grafica dell'SVG in pagina) per og:image e JSON-LD:

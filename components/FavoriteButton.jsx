@@ -1,51 +1,49 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup } from 'firebase/auth';
-import { getFirebaseAuth, googleProvider } from '@/lib/firebase';
-import { addFavorite, isFavorited, removeFavorite } from '@/lib/favorites';
+import { login, useUser } from '@/lib/useUser';
 import { trackEvent } from '@/lib/gtag';
 
+const favorites = () => import('@/lib/favorites');
+
 export default function FavoriteButton({ post }) {
-  const [user, setUser] = useState(undefined);
+  const user = useUser();
   const [fav, setFav] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => onAuthStateChanged(getFirebaseAuth(), setUser), []);
-
   useEffect(() => {
-    if (user) {
-      isFavorited(user.email, post.id).then(setFav);
-    } else {
+    if (!user) {
       setFav(false);
+      return;
     }
+    favorites().then((m) => m.isFavorited(user.email, post.id)).then(setFav).catch(() => {});
   }, [user, post.id]);
 
   async function handleClick() {
     if (!user) {
-      signInWithPopup(getFirebaseAuth(), googleProvider).catch((err) => alert(err.message));
+      login();
       return;
     }
     setLoading(true);
     try {
+      const m = await favorites();
       if (fav) {
-        await removeFavorite(user.email, post.id);
-        setFav(false);
+        await m.removeFavorite(user.email, post.id);
       } else {
-        await addFavorite(user.email, post);
-        setFav(true);
+        await m.addFavorite(user.email, post);
         trackEvent('favorite_added', { post_slug: post.slug, category: post.category });
       }
-    } catch (err) {
-      alert(err.message);
+      setFav(!fav);
+    } catch {
+      alert('Non è stato possibile salvare. Riprova tra poco.');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <button type="button" className="favorite-btn" onClick={handleClick} disabled={loading} aria-pressed={fav}>
-      {fav ? '❤️ Nei preferiti' : '🤍 Aggiungi ai preferiti'}
+    <button type="button" className="tool-btn" onClick={handleClick} disabled={loading} aria-pressed={fav}>
+      {fav ? '❤️ Salvato' : '🤍 Salva'}
     </button>
   );
 }

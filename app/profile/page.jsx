@@ -3,19 +3,17 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { getFirebaseAuth } from '@/lib/firebase';
 import { getUserDiagnoses } from '@/lib/firestore';
 import { getUserFavorites, removeFavorite } from '@/lib/favorites';
 import SafeImage from '@/components/SafeImage';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
+import { logout, useUser } from '@/lib/useUser';
 
 export default function ProfilePage() {
-  const [user, setUser] = useState(undefined);
+  const user = useUser();
   const [history, setHistory] = useState(null);
   const [favorites, setFavorites] = useState(null);
   const router = useRouter();
-
-  useEffect(() => onAuthStateChanged(getFirebaseAuth(), setUser), []);
 
   useEffect(() => {
     if (user === null) {
@@ -44,10 +42,10 @@ export default function ProfilePage() {
 
   return (
     <div className="diagnosis-container">
-      <h1>Il tuo Profilo</h1>
+      <h1>Il tuo profilo</h1>
       <p style={{ color: '#666' }}>{user.email}</p>
       <button
-        onClick={() => signOut(getFirebaseAuth())}
+        onClick={logout}
         className="admin-btn"
         style={{ background: '#666', fontSize: 12 }}
       >
@@ -56,10 +54,10 @@ export default function ProfilePage() {
 
       <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />
 
-      <h2 style={{ fontSize: '1.2rem', color: 'var(--primary-dark)' }}>❤️ Articoli Preferiti</h2>
+      <h2 style={{ fontSize: '1.2rem', color: 'var(--primary-dark)' }}>Articoli salvati</h2>
       {favorites.length === 0 ? (
         <p style={{ color: '#666' }}>
-          Nessun preferito ancora. Vai su un articolo e clicca &quot;Aggiungi ai preferiti&quot;.
+          Nessun articolo salvato. Apri un articolo e premi &quot;Salva&quot;.
         </p>
       ) : (
         <div className="news-grid" style={{ marginBottom: 30 }}>
@@ -96,9 +94,9 @@ export default function ProfilePage() {
 
       <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />
 
-      <h2 style={{ fontSize: '1.2rem', color: 'var(--primary-dark)' }}>📋 Storico Diagnosi</h2>
+      <h2 style={{ fontSize: '1.2rem', color: 'var(--primary-dark)' }}>Controlli dei sintomi</h2>
       {history.length === 0 ? (
-        <p style={{ color: '#666' }}>Nessuna diagnosi salvata.</p>
+        <p style={{ color: '#666' }}>Nessun controllo salvato.</p>
       ) : (
         history.map((item) => (
           <div key={item.id} className="diag-history-item">
@@ -107,7 +105,7 @@ export default function ProfilePage() {
             <b>Sintomi:</b> {item.symptoms}
             <details style={{ marginTop: 10 }}>
               <summary>Risposta</summary>
-              <div style={{ marginTop: 10 }} dangerouslySetInnerHTML={{ __html: item.response }} />
+              <div style={{ marginTop: 10 }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.response) }} />
             </details>
           </div>
         ))

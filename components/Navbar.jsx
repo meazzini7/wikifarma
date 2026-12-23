@@ -3,92 +3,78 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirebaseAuth, googleProvider } from '@/lib/firebase';
+import SearchBox from '@/components/SearchBox';
+import { login, logout, useUser } from '@/lib/useUser';
 import { ADMIN_EMAIL } from '@/lib/constants';
 
-export default function Navbar() {
-  const [user, setUser] = useState(undefined); // undefined = loading, null = logged out
-  const [menuOpen, setMenuOpen] = useState(false);
-  const pathname = usePathname();
+const LINKS = [
+  { href: '/encyclopedia/A', match: '/encyclopedia', label: 'Medicinali A-Z' },
+  { href: '/problems', label: 'Problemi e rimedi' },
+  { href: '/wellness', label: 'Benessere' },
+  { href: '/strumenti', label: 'Calcolatori' },
+  { href: '/diagnosis', label: 'Controllo sintomi' },
+  { href: '/tendenza', label: 'In tendenza' },
+];
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(getFirebaseAuth(), setUser);
-    return unsubscribe;
-  }, []);
+export default function Navbar() {
+  const user = useUser();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname() || '/';
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
-  const handleLogin = async () => {
-    try {
-      await signInWithPopup(getFirebaseAuth(), googleProvider);
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  const handleLogout = () => signOut(getFirebaseAuth());
-
   return (
-    <nav className="nav">
+    <header className="nav">
       <div className="nav-container">
-        <Link href="/" className="logo">
+        <Link href="/" className="logo" aria-label="WikiFarma, pagina iniziale">
           WIKI<span>FARMA</span>
         </Link>
 
+        <nav className={`nav-links${menuOpen ? ' open' : ''}`} id="menu" aria-label="Sezioni del sito">
+          {LINKS.map((l) => (
+            <Link key={l.href} href={l.href} className={pathname.startsWith(l.match || l.href) ? 'current' : ''}>
+              {l.label}
+            </Link>
+          ))}
+          <Link href="/per-te" className={pathname === '/per-te' ? 'current' : ''}>
+            Per te
+          </Link>
+          {user && user.email === ADMIN_EMAIL && <Link href="/admin">Admin</Link>}
+          {user && <Link href="/profile">Profilo</Link>}
+          {user === null && (
+            <button type="button" className="nav-user" onClick={login}>
+              Accedi
+            </button>
+          )}
+          {user && (
+            <button type="button" className="nav-user" onClick={logout}>
+              Esci
+            </button>
+          )}
+        </nav>
+
+        {pathname !== '/' && pathname !== '/cerca' && <SearchBox compact />}
+        <Link href="/cerca" className="nav-search" aria-label="Cerca nel sito">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.8-3.8" />
+          </svg>
+        </Link>
         <button
           type="button"
           className="nav-toggle"
-          aria-label="Apri il menu"
+          aria-label={menuOpen ? 'Chiudi il menu' : 'Apri il menu'}
           aria-expanded={menuOpen}
+          aria-controls="menu"
           onClick={() => setMenuOpen((open) => !open)}
         >
           <span />
           <span />
           <span />
         </button>
-
-        <div className={`nav-links${menuOpen ? ' open' : ''}`}>
-          <Link href="/encyclopedia/A">Medicinali dalla A alla Z</Link>
-          <Link href="/wellness" style={{ color: 'var(--primary-dark)', fontWeight: 600 }}>
-            Benessere
-          </Link>
-          <Link href="/problems" style={{ color: '#e65100', fontWeight: 700 }}>
-            Problemi Frequenti
-          </Link>
-          <Link href="/tendenza" style={{ color: '#c62828', fontWeight: 700 }}>
-            🔥 In tendenza
-          </Link>
-          <Link href="/diagnosis" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-            Diagnosi AI
-          </Link>
-          {user === undefined ? null : user ? (
-            user.email === ADMIN_EMAIL ? (
-              <Link href="/admin" className="btn-admin">
-                ADMIN
-              </Link>
-            ) : (
-              <>
-                <Link href="/per-te" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-                  🎯 Per Te
-                </Link>
-                <Link href="/profile" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-                  👤 Profilo
-                </Link>
-                <span onClick={handleLogout} className="btn-login" style={{ background: '#666' }}>
-                  ESCI
-                </span>
-              </>
-            )
-          ) : (
-            <span onClick={handleLogin} className="btn-login">
-              ACCEDI
-            </span>
-          )}
-        </div>
       </div>
-    </nav>
+    </header>
   );
 }

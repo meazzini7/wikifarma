@@ -1,56 +1,43 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { trackEvent } from '@/lib/gtag';
 
-export default function ShareButtons({ url, title }) {
+export default function ShareButtons({ url, title, slug }) {
   const [copied, setCopied] = useState(false);
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(typeof navigator.share === 'function'), []);
+  const track = (method) => trackEvent('share', { method, content_type: 'article', item_id: slug });
 
-  const encodedUrl = encodeURIComponent(url);
-  const encodedTitle = encodeURIComponent(title);
-
-  async function handleCopy() {
+  async function handleShare() {
+    track(native ? 'native' : 'copy');
     try {
+      if (native) {
+        await navigator.share({ title, url });
+        return;
+      }
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // clipboard API unavailable - ignore
+      // condivisione annullata o non disponibile
     }
   }
 
   return (
-    <div className="share-buttons">
-      <span className="share-label">Condividi:</span>
+    <>
       <a
-        href={`https://api.whatsapp.com/send?text=${encodedTitle}%20${encodedUrl}`}
+        href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`${title} ${url}`)}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="share-btn"
-        aria-label="Condividi su WhatsApp"
+        className="tool-btn"
+        onClick={() => track('whatsapp')}
       >
         WhatsApp
       </a>
-      <a
-        href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="share-btn"
-        aria-label="Condividi su Facebook"
-      >
-        Facebook
-      </a>
-      <a
-        href={`https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="share-btn"
-        aria-label="Condividi su X"
-      >
-        X
-      </a>
-      <button type="button" className="share-btn" onClick={handleCopy}>
-        {copied ? 'Copiato ✓' : 'Copia link'}
+      <button type="button" className="tool-btn" onClick={handleShare}>
+        {copied ? 'Link copiato ✓' : native ? 'Condividi' : 'Copia link'}
       </button>
-    </div>
+    </>
   );
 }

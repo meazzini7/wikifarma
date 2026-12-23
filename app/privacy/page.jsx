@@ -1,13 +1,14 @@
 export const metadata = {
   title: 'Privacy Policy | WikiFarma',
   description: 'Informativa sulla privacy di WikiFarma.it',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPage() {
   return (
     <div className="privacy-content">
       <h1>Privacy Policy di WikiFarma.it</h1>
-      <p>Ultimo aggiornamento: {new Date().toLocaleDateString('it-IT')}</p>
+      <p>Ultimo aggiornamento: 23 dicembre 2026</p>
 
       <p>
         Benvenuto su WikiFarma. La tua privacy è importante per noi: questa pagina descrive quali
@@ -16,10 +17,26 @@ export default function PrivacyPage() {
 
       <h3>Dati raccolti</h3>
       <p>
-        Se accedi con il tuo account Google, raccogliamo il tuo indirizzo email per associare lo
-        storico delle diagnosi virtuali al tuo account. Le richieste di diagnosi vengono salvate
-        solo se hai effettuato l&apos;accesso e possono essere consultate esclusivamente da te
-        nella pagina Profilo.
+        Se accedi con il tuo account Google usiamo il tuo indirizzo email per associare al tuo
+        profilo gli articoli salvati, la cronologia di lettura e i controlli dei sintomi. Senza
+        accesso non salviamo il testo dei controlli dei sintomi.
+      </p>
+
+      <h3>Controllo sintomi</h3>
+      <p>
+        Il testo che scrivi viene inviato a Google (servizio Gemini) per generare la risposta: non
+        inserire nome o altri dati che ti identificano. La risposta è prodotta da
+        un&apos;intelligenza artificiale, può contenere errori e non è una diagnosi. Se hai
+        effettuato l&apos;accesso, testo e risposta vengono salvati nel tuo profilo e sono visibili
+        solo a te. Per evitare abusi contiamo le richieste con un codice ricavato
+        dall&apos;indirizzo IP, che cambia ogni giorno e da cui non salviamo l&apos;indirizzo.
+      </p>
+
+      <h3>Dati che restano nel tuo browser</h3>
+      <p>
+        Gli ultimi articoli letti, il punto a cui sei arrivato e la dimensione del testo sono
+        salvati solo sul tuo dispositivo. Puoi cancellare la cronologia dalla pagina Per te. I
+        calcolatori non inviano i valori che inserisci.
       </p>
 
       <h3>Google AdSense</h3>
@@ -45,14 +62,6 @@ export default function PrivacyPage() {
       <p>
         Utilizziamo Google Analytics (GA4) per analizzare in forma aggregata l&apos;utilizzo del
         sito e migliorare i nostri contenuti.
-      </p>
-
-      <h3>Diagnosi AI</h3>
-      <p>
-        Le risposte generate dallo strumento di Diagnosi Virtuale sono prodotte da un modello di
-        intelligenza artificiale e non costituiscono in alcun modo una diagnosi medica. Non
-        sostituiscono il parere di un medico. In caso di emergenza, contatta immediatamente il
-        numero 112.
       </p>
 
       <h3>Contatti</h3>
